@@ -21,7 +21,7 @@ import {
   PaymentMethod,
   DeliveryMethod
 } from 'bellum-gens-common/models';
-import { ConfirmComponent } from 'bellum-gens-common';
+import { ConfirmComponent, OrderEditorComponent } from 'bellum-gens-common';
 import { IGridEditEventArgs, IgxExporterEvent } from '@infragistics/igniteui-angular/grids/core';
 import { IgxGridComponent } from '@infragistics/igniteui-angular/grids/grid';
 import { IgxActionStripComponent } from '@infragistics/igniteui-angular/action-strip';
@@ -1001,6 +1001,71 @@ describe('AdminMainComponent', () => {
       await render();
 
       expect(cellText('status', 'order-2')).toBe('Cancelled');
+    });
+
+    describe('editing and deleting', () => {
+      const stripButton = (title: string) => grid().nativeElement.querySelector<HTMLButtonElement>(`igx-action-strip button[title="${title}"]`);
+      const hoverRow = async (key: string) => {
+        grid().dataRowList.find(r => r.key === key)!.nativeElement.dispatchEvent(new MouseEvent('mouseenter'));
+        await render();
+      };
+      const editor = () => fixture.debugElement.query(By.directive(OrderEditorComponent)).componentInstance as OrderEditorComponent;
+      const confirmDelete = () => fixture.debugElement.queryAll(By.directive(ConfirmComponent))
+        .map(debugEl => debugEl.componentInstance as ConfirmComponent)
+        .find(c => c.title() === 'Delete this order?')!;
+
+      it('should edit an order from its row actions and show the saved order', async () => {
+        await hoverRow('order-1');
+        const open = vi.spyOn(editor(), 'open');
+
+        stripButton('Edit order')!.click();
+        await render();
+
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 'order-1' }));
+        editor().form.patchValue({ status: OrderStatus.Delivered, lastName: 'Smith' });
+        editor().save();
+
+        const req = httpMock.expectOne(`${shopService['_apiEndpoint']}/shopadmin/orders/order-1`);
+        expect(req.request.method).toBe('PUT');
+        expect(req.request.body).toEqual(expect.objectContaining({ status: OrderStatus.Delivered, lastName: 'Smith', notify: true }));
+        req.flush({ ...orders()[0], status: OrderStatus.Delivered, lastName: 'Smith' });
+        await render();
+
+        expect(cellText('status')).toBe('Delivered');
+        expect(cellText('name')).toBe('John Smith');
+      });
+
+      it('should delete an order from its row actions only after confirmation', async () => {
+        await hoverRow('order-2');
+        const open = vi.spyOn(confirmDelete(), 'open');
+
+        stripButton('Delete order')!.click();
+
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 'order-2' }));
+        httpMock.expectNone(`${shopService['_apiEndpoint']}/shopadmin/orders/order-2`);
+
+        confirmDelete().okClicked();
+
+        const req = httpMock.expectOne(`${shopService['_apiEndpoint']}/shopadmin/orders/order-2`);
+        expect(req.request.method).toBe('DELETE');
+        req.flush({ id: 'order-2' });
+        await render();
+
+        expect(component.orders().map(o => o.id)).toEqual(['order-1']);
+      });
+
+      it('should offer editing and deleting in the expanded order for keyboard users', async () => {
+        grid().expandRow('order-1');
+        await render();
+        const open = vi.spyOn(editor(), 'open');
+        const confirm = vi.spyOn(confirmDelete(), 'open');
+
+        detailButton('Edit order')!.click();
+        detailButton('Delete order')!.click();
+
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 'order-1' }));
+        expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ id: 'order-1' }));
+      });
     });
   });
 });

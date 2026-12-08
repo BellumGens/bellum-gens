@@ -14,7 +14,7 @@ import {
   PaymentMethod,
   gameName
 } from 'bellum-gens-common/models';
-import { ProductEditorComponent, PromoEditorComponent, ShopSettingsEditorComponent, ConfirmComponent } from 'bellum-gens-common';
+import { ProductEditorComponent, PromoEditorComponent, ShopSettingsEditorComponent, OrderEditorComponent, ConfirmComponent } from 'bellum-gens-common';
 import { IGridEditEventArgs, IgxExporterEvent, RowType } from '@infragistics/igniteui-angular/grids/core';
 import { DefaultSortingStrategy, IGroupingExpression, SortingDirection } from '@infragistics/igniteui-angular/core';
 import { IGX_GRID_DIRECTIVES } from '@infragistics/igniteui-angular/grids/grid';
@@ -57,6 +57,7 @@ const toDate = (value?: Date | string): Date | undefined => value ? new Date(val
     ProductEditorComponent,
     PromoEditorComponent,
     ShopSettingsEditorComponent,
+    OrderEditorComponent,
     ConfirmComponent
   ]
 })
@@ -184,6 +185,10 @@ export class AdminMainComponent {
     this.shopService.refundOrder(order.id).subscribe(updated => this.replaceOrder(updated));
   }
 
+  public deleteOrder(order: ShopOrder) {
+    this.shopService.deleteOrder(order.id).subscribe(() => this.orders.update(orders => orders.filter(o => o.id !== order.id)));
+  }
+
   public confirmRegistration(event: IGridEditEventArgs) {
     const rowData = event.rowData;
     const field = event.column?.field;
@@ -208,7 +213,8 @@ export class AdminMainComponent {
     }
   }
 
-  private replaceOrder(updated: ShopOrder) {
+  /** Puts the order the server returned in place of its row. */
+  public replaceOrder(updated: ShopOrder) {
     this.orders.update(orders => orders.map(o => o.id === updated.id ? { ...o, ...updated } : o));
   }
 }

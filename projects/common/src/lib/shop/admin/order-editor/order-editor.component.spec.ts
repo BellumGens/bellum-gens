@@ -1,0 +1,168 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { OrderEditorComponent } from './order-editor.component';
+import { ApiShopService } from 'bellum-gens-common/services';
+import { DeliveryMethod, OrderStatus, PaymentMethod, ShopOrder } from 'bellum-gens-common/models';
+
+const shopOrder = (overrides: Partial<ShopOrder> = {}): ShopOrder => ({
+  id: 'order-1',
+  orderSequence: 1,
+  orderNumber: 'BG-2026-000001',
+  email: 'test@example.com',
+  firstName: 'John',
+  lastName: 'Doe',
+  phoneNumber: '+359 888 123 456',
+  city: 'Sofia',
+  streetAddress: 'bul. Vitosha 1',
+  postalCode: '1000',
+  country: 'BG',
+  language: 'bg',
+  deliveryMethod: DeliveryMethod.Courier,
+  subtotal: 30,
+  discountTotal: 0,
+  shippingCost: 6,
+  total: 36,
+  currency: 'EUR',
+  status: OrderStatus.Paid,
+  paymentMethod: PaymentMethod.Revolut,
+  orderDate: '2026-09-04T10:00:00Z',
+  expiresOn: '2026-09-04T11:00:00Z',
+  items: [],
+  payments: [],
+  ...overrides
+});
+
+describe('OrderEditorComponent', () => {
+  let fixture: ComponentFixture<OrderEditorComponent>;
+  let component: OrderEditorComponent;
+  let httpMock: HttpTestingController;
+  let api: ApiShopService;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [OrderEditorComponent, NoopAnimationsModule],
+      providers: [provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()]
+    }).compileComponents();
+
+    httpMock = TestBed.inject(HttpTestingController);
+    api = TestBed.inject(ApiShopService);
+    fixture = TestBed.createComponent(OrderEditorComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  const orderUrl = (id = 'order-1') => `${api['_apiEndpoint']}/shopadmin/orders/${id}`;
+  const field = (id: string) => document.getElementById(id) as HTMLInputElement | null;
+  const render = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+
+  it('opens with the order loaded into a labelled form', async () => {
+    component.open(shopOrder({ trackingNumber: 'SPD1', adminNote: 'Call first' }));
+    await render();
+
+    expect(component.dialog().isOpen).toBe(true);
+    expect(component.form.getRawValue()).toEqual({
+      status: OrderStatus.Paid, notify: true, email: 'test@example.com', firstName: 'John', lastName: 'Doe',
+      phoneNumber: '+359 888 123 456', city: 'Sofia', streetAddress: 'bul. Vitosha 1', postalCode: '1000',
+      trackingNumber: 'SPD1', adminNote: 'Call first'
+    });
+    const inputs = ['orderEditEmail', 'orderEditFirstName', 'orderEditLastName', 'orderEditPhone', 'orderEditStreet', 'orderEditCity',
+      'orderEditPostalCode', 'orderEditTracking', 'orderEditNote'].map(field);
+    expect(inputs.every(input => !!input?.labels?.length)).toBe(true);
+  });
+
+  it('only offers the email option once the status changes', async () => {
+    component.open(shopOrder());
+    await render();
+    expect(component.statusChanged()).toBe(false);
+    expect(document.querySelector('igx-checkbox')).toBeNull();
+
+    component.form.controls.status.setValue(OrderStatus.Shipped);
+    await render();
+
+    expect(component.statusChanged()).toBe(true);
+    expect(document.querySelector('igx-checkbox')?.textContent).toContain('Email the customer about the new status');
+  });
+
+  it('saves the trimmed details, clears empty ones and closes with the saved order', async () => {
+    const saved: ShopOrder[] = [];
+    component.saved.subscribe(order => saved.push(order));
+    component.open(shopOrder({ trackingNumber: 'SPD1' }));
+    await render();
+    component.form.patchValue({ email: 'new@example.com', firstName: ' Johnny ', trackingNumber: '  ', status: OrderStatus.Shipped, notify: false });
+
+    component.save();
+
+    const req = httpMock.expectOne(orderUrl());
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({
+      email: 'new@example.com', firstName: 'Johnny', lastName: 'Doe', phoneNumber: '+359 888 123 456',
+      city: 'Sofia', streetAddress: 'bul. Vitosha 1', postalCode: '1000', trackingNumber: null, adminNote: null,
+      status: OrderStatus.Shipped, notify: false
+    });
+    const updated = shopOrder({ email: 'new@example.com', status: OrderStatus.Shipped });
+    req.flush(updated);
+    await render();
+
+    expect(saved).toEqual([updated]);
+    expect(component.dialog().isOpen).toBe(false);
+  });
+
+  it('stays open when the server refuses the edit', async () => {
+    component.open(shopOrder());
+    await render();
+    component.form.controls.status.setValue(OrderStatus.Cancelled);
+
+    component.save();
+    httpMock.expectOne(orderUrl()).flush('Refund it instead.', { status: 400, statusText: 'Bad Request' });
+    await render();
+
+    expect(component.dialog().isOpen).toBe(true);
+    expect(component.saving()).toBe(false);
+  });
+
+  it('requires a four digit postal code and an address for courier delivery', async () => {
+    component.open(shopOrder());
+    await render();
+    component.form.patchValue({ postalCode: '12', streetAddress: '' });
+
+    component.save();
+    await render();
+
+    httpMock.expectNone(orderUrl());
+    expect(component.form.controls.postalCode.invalid).toBe(true);
+    expect(component.form.controls.streetAddress.invalid).toBe(true);
+  });
+
+  it('has no address to edit for an order picked up at an event', async () => {
+    component.open(shopOrder({ deliveryMethod: DeliveryMethod.EventPickup, city: null, streetAddress: null, postalCode: null }));
+    await render();
+
+    expect(field('orderEditCity')).toBeNull();
+    component.save();
+
+    const req = httpMock.expectOne(orderUrl());
+    expect(req.request.body).toEqual(expect.objectContaining({ city: null, streetAddress: null, postalCode: null }));
+    req.flush(shopOrder());
+  });
+
+  it('keeps the status of a refunded order', async () => {
+    component.open(shopOrder({ status: OrderStatus.Refunded }));
+    await render();
+
+    expect(component.statuses()).toEqual([OrderStatus.Refunded]);
+    expect(component.form.controls.status.disabled).toBe(true);
+
+    component.open(shopOrder());
+    expect(component.form.controls.status.enabled).toBe(true);
+  });
+});

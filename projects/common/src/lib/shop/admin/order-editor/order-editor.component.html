@@ -1,0 +1,77 @@
+<igx-dialog [isModal]="true" [closeOnEscape]="true">
+  <h3 igxDialogTitle i18n>Edit order {{ order()?.orderNumber }}</h3>
+
+  <form id="orderEditorForm" class="order-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <igx-select formControlName="status" type="border">
+      <label igxLabel i18n>Status</label>
+      @for (status of statuses(); track status) {
+        <igx-select-item [value]="status">{{ statusNames[status] }}</igx-select-item>
+      }
+      @if (order()?.status === refunded) {
+        <igx-hint i18n>A refunded order keeps its status.</igx-hint>
+      }
+    </igx-select>
+    @if (statusChanged()) {
+      <igx-checkbox formControlName="notify" i18n>Email the customer about the new status</igx-checkbox>
+    }
+
+    <igx-input-group type="border">
+      <label igxLabel for="orderEditEmail" i18n>Email</label>
+      <input igxInput id="orderEditEmail" type="email" formControlName="email" autocomplete="off" />
+      @if (form.controls.email.invalid && form.controls.email.touched) {
+        <igx-hint class="color-error" i18n>Enter a valid email address</igx-hint>
+      }
+    </igx-input-group>
+
+    <div class="form-row">
+      <igx-input-group type="border">
+        <label igxLabel for="orderEditFirstName" i18n>First name</label>
+        <input igxInput id="orderEditFirstName" formControlName="firstName" autocomplete="off" />
+      </igx-input-group>
+      <igx-input-group type="border">
+        <label igxLabel for="orderEditLastName" i18n>Last name</label>
+        <input igxInput id="orderEditLastName" formControlName="lastName" autocomplete="off" />
+      </igx-input-group>
+    </div>
+
+    <igx-input-group type="border">
+      <label igxLabel for="orderEditPhone" i18n>Phone number</label>
+      <input igxInput id="orderEditPhone" type="tel" formControlName="phoneNumber" autocomplete="off" />
+    </igx-input-group>
+
+    @if (courier()) {
+      <igx-input-group type="border">
+        <label igxLabel for="orderEditStreet" i18n>Street address</label>
+        <input igxInput id="orderEditStreet" formControlName="streetAddress" autocomplete="off" />
+      </igx-input-group>
+      <div class="form-row">
+        <igx-input-group type="border">
+          <label igxLabel for="orderEditCity" i18n>City</label>
+          <input igxInput id="orderEditCity" formControlName="city" autocomplete="off" />
+        </igx-input-group>
+        <igx-input-group type="border">
+          <label igxLabel for="orderEditPostalCode" i18n>Postal code</label>
+          <input igxInput id="orderEditPostalCode" formControlName="postalCode" inputmode="numeric" autocomplete="off" />
+          @if (form.controls.postalCode.invalid && form.controls.postalCode.touched) {
+            <igx-hint class="color-error" i18n>A Bulgarian postal code has 4 digits</igx-hint>
+          }
+        </igx-input-group>
+      </div>
+    }
+
+    <igx-input-group type="border">
+      <label igxLabel for="orderEditTracking" i18n>Tracking number</label>
+      <input igxInput id="orderEditTracking" formControlName="trackingNumber" autocomplete="off" />
+    </igx-input-group>
+
+    <igx-input-group type="border">
+      <label igxLabel for="orderEditNote" i18n>Admin note</label>
+      <textarea igxInput id="orderEditNote" formControlName="adminNote" rows="3"></textarea>
+    </igx-input-group>
+  </form>
+
+  <div igxDialogActions>
+    <button type="button" igxButton="flat" igxRipple (click)="dialog().close()" i18n>Cancel</button>
+    <button type="submit" form="orderEditorForm" igxButton="contained" igxRipple [disabled]="saving()" i18n>Save order</button>
+  </div>
+</igx-dialog>

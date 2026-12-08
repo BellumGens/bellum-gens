@@ -313,7 +313,49 @@ export interface OrderStatusUpdate {
   status: OrderStatus;
   trackingNumber?: string | null;
   note?: string | null;
+  /** Email the customer about the new status. The server defaults to true. */
+  notify?: boolean;
 }
+
+/**
+ * An admin's edit of an order: the customer's contact and delivery details, the tracking number, the admin note and the
+ * status. The items and amounts stay as ordered. The address is required for courier delivery and ignored for pickup.
+ */
+export interface OrderUpdate {
+  email: string;
+  firstName: string;
+  lastName: string;
+  phoneNumber: string;
+  city: string | null;
+  streetAddress: string | null;
+  postalCode: string | null;
+  /** Cleared when empty. */
+  trackingNumber: string | null;
+  /** Cleared when empty. */
+  adminNote: string | null;
+  status: OrderStatus;
+  /** Email the customer when the status changes. */
+  notify: boolean;
+}
+
+/**
+ * The statuses an admin can move an order to, its current one first. Mirrors the server: refunds go through the refund
+ * action, only checkout puts an order in Awaiting payment, an online order is Paid where a cash on delivery one is
+ * Confirmed, and an order holding a completed online payment is refunded rather than cancelled.
+ */
+export const adminOrderStatuses = (order: Pick<ShopOrder, 'status' | 'paymentMethod' | 'payments'>): OrderStatus[] => {
+  if (order.status === OrderStatus.Refunded) {
+    return [OrderStatus.Refunded];
+  }
+  const paidOnline = order.status !== OrderStatus.Cancelled && !!order.payments?.some(p => p.status === PaymentStatus.Completed);
+  const targets = [
+    order.paymentMethod === PaymentMethod.CashOnDelivery ? OrderStatus.Confirmed : OrderStatus.Paid,
+    OrderStatus.Shipped,
+    OrderStatus.Delivered,
+    ...(paidOnline ? [] : [OrderStatus.Cancelled])
+  ];
+  return [order.status, ...targets.filter(status => status !== order.status)];
+};
 
 /** The shop pricing rules the admin edits: shipping prices and the per-line quantity limit. */
 export interface ShopSettings {

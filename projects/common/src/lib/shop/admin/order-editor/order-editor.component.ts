@@ -1,0 +1,150 @@
+import { Component, computed, inject, output, signal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NonNullableFormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
+import { IgxDialogActionsDirective, IgxDialogComponent, IgxDialogTitleDirective } from '@infragistics/igniteui-angular/dialog';
+import { IGX_INPUT_GROUP_DIRECTIVES } from '@infragistics/igniteui-angular/input-group';
+import { IGX_SELECT_DIRECTIVES } from '@infragistics/igniteui-angular/select';
+import { IgxCheckboxComponent } from '@infragistics/igniteui-angular/checkbox';
+import { IgxButtonDirective, IgxRippleDirective } from '@infragistics/igniteui-angular/directives';
+import { ApiShopService } from 'bellum-gens-common/services';
+import {
+  DeliveryMethod,
+  ORDER_STATUS_NAMES,
+  OrderStatus,
+  OrderUpdate,
+  POSTAL_CODE_PATTERN,
+  ShopOrder,
+  adminOrderStatuses
+} from 'bellum-gens-common/models';
+
+/**
+ * Admin dialog that edits an order: its status, the customer's contact and delivery details, the tracking number and the
+ * admin note. The items and amounts stay as the customer ordered them. A status change emails the customer unless the
+ * admin turns that off, e.g. when correcting a mistake.
+ */
+@Component({
+  selector: 'bg-order-editor',
+  imports: [
+    ReactiveFormsModule,
+    IgxDialogComponent,
+    IgxDialogTitleDirective,
+    IgxDialogActionsDirective,
+    IGX_INPUT_GROUP_DIRECTIVES,
+    IGX_SELECT_DIRECTIVES,
+    IgxCheckboxComponent,
+    IgxButtonDirective,
+    IgxRippleDirective
+  ],
+  templateUrl: './order-editor.component.html',
+  styleUrl: './order-editor.component.scss'
+})
+export class OrderEditorComponent {
+  private shopApi = inject(ApiShopService);
+  private fb = inject(NonNullableFormBuilder);
+
+  /** The order as the server saved it. */
+  public saved = output<ShopOrder>();
+
+  public dialog = viewChild.required(IgxDialogComponent);
+
+  public order = signal<ShopOrder | null>(null);
+  public saving = signal(false);
+  public statusNames = ORDER_STATUS_NAMES;
+  public readonly refunded = OrderStatus.Refunded;
+
+  public form = this.fb.group({
+    status: [OrderStatus.Paid],
+    notify: [true],
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(256)]],
+    firstName: ['', [Validators.required, Validators.maxLength(100)]],
+    lastName: ['', [Validators.required, Validators.maxLength(100)]],
+    phoneNumber: ['', [Validators.required, Validators.maxLength(30)]],
+    city: [''],
+    streetAddress: [''],
+    postalCode: [''],
+    trackingNumber: ['', Validators.maxLength(100)],
+    adminNote: ['', Validators.maxLength(1000)]
+  });
+
+  public statuses = computed(() => {
+    const order = this.order();
+    return order ? adminOrderStatuses(order) : [];
+  });
+  /** An order picked up at an event has no delivery address. */
+  public courier = computed(() => this.order()?.deliveryMethod === DeliveryMethod.Courier);
+
+  private status = toSignal(this.form.controls.status.valueChanges, { initialValue: this.form.controls.status.value });
+  public statusChanged = computed(() => {
+    const order = this.order();
+    return !!order && this.status() !== order.status;
+  });
+
+  public open(order: ShopOrder) {
+    this.order.set(order);
+    const courier = order.deliveryMethod === DeliveryMethod.Courier;
+    const address: [typeof this.form.controls.city, ValidatorFn[]][] = [
+      [this.form.controls.city, [Validators.maxLength(100)]],
+      [this.form.controls.streetAddress, [Validators.maxLength(200)]],
+      [this.form.controls.postalCode, [Validators.pattern(POSTAL_CODE_PATTERN)]]
+    ];
+    for (const [control, validators] of address) {
+      control.setValidators(courier ? [Validators.required, ...validators] : null);
+    }
+    this.form.reset({
+      status: order.status,
+      notify: true,
+      email: order.email,
+      firstName: order.firstName,
+      lastName: order.lastName,
+      phoneNumber: order.phoneNumber,
+      city: order.city ?? '',
+      streetAddress: order.streetAddress ?? '',
+      postalCode: order.postalCode ?? '',
+      trackingNumber: order.trackingNumber ?? '',
+      adminNote: order.adminNote ?? ''
+    });
+    // Refunds go through the refund action, and a refunded order keeps its status.
+    if (order.status === OrderStatus.Refunded) {
+      this.form.controls.status.disable();
+    } else {
+      this.form.controls.status.enable();
+    }
+    this.dialog().open();
+  }
+
+  public save() {
+    const order = this.order();
+    if (!order) {
+      return;
+    }
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    const raw = this.form.getRawValue();
+    const courier = this.courier();
+    const update: OrderUpdate = {
+      email: raw.email.trim(),
+      firstName: raw.firstName.trim(),
+      lastName: raw.lastName.trim(),
+      phoneNumber: raw.phoneNumber.trim(),
+      city: courier ? raw.city.trim() : null,
+      streetAddress: courier ? raw.streetAddress.trim() : null,
+      postalCode: courier ? raw.postalCode.trim() : null,
+      trackingNumber: raw.trackingNumber.trim() || null,
+      adminNote: raw.adminNote.trim() || null,
+      status: raw.status,
+      notify: raw.notify
+    };
+    this.saving.set(true);
+    this.shopApi.updateOrder(order.id, update).subscribe({
+      next: updated => {
+        this.saving.set(false);
+        this.saved.emit(updated);
+        this.dialog().close();
+      },
+      // The service shows the server's reason; the dialog stays open so the edit can be corrected.
+      error: () => this.saving.set(false)
+    });
+  }
+}
