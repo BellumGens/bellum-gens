@@ -5608,7 +5608,7 @@
         <target>Пощенският код е задължителен</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/lib/shop/checkout/checkout.component.ts</context>
-          <context context-type="linenumber">160</context>
+          <context context-type="linenumber">161</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopPostalCodeFormat" datatype="html">
@@ -5616,7 +5616,7 @@
         <target>Българският пощенски код е от 4 цифри</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/lib/shop/checkout/checkout.component.ts</context>
-          <context context-type="linenumber">161</context>
+          <context context-type="linenumber">162</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopAddressRemoveFailed" datatype="html">
@@ -5624,7 +5624,7 @@
         <target>Адресът не можа да бъде премахнат. Моля, опитайте отново.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/lib/shop/checkout/checkout.component.ts</context>
-          <context context-type="linenumber">178</context>
+          <context context-type="linenumber">179</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopCartInvalid" datatype="html">
@@ -5632,11 +5632,11 @@
         <target>Кошницата ви се промени. Моля, прегледайте я, преди да платите.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/lib/shop/checkout/checkout.component.ts</context>
-          <context context-type="linenumber">238</context>
+          <context context-type="linenumber">239</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/lib/shop/checkout/checkout.component.ts</context>
-          <context context-type="linenumber">285</context>
+          <context context-type="linenumber">286</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopPaymentsUnavailable" datatype="html">
@@ -5644,7 +5644,7 @@
         <target>Плащанията са временно недостъпни. Моля, опитайте отново след няколко минути.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/lib/shop/checkout/checkout.component.ts</context>
-          <context context-type="linenumber">298</context>
+          <context context-type="linenumber">299</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopTooManyAttempts" datatype="html">
@@ -5652,7 +5652,7 @@
         <target>Твърде много опити. Моля, изчакайте минута и опитайте отново.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/lib/shop/checkout/checkout.component.ts</context>
-          <context context-type="linenumber">300</context>
+          <context context-type="linenumber">301</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopOrderFailed" datatype="html">
@@ -5660,7 +5660,7 @@
         <target>Поръчката не можа да бъде направена. Моля, опитайте отново.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/lib/shop/checkout/checkout.component.ts</context>
-          <context context-type="linenumber">302</context>
+          <context context-type="linenumber">303</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3140036779961551092" datatype="html">
@@ -6628,7 +6628,7 @@
         <target>Тениска</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">413</context>
+          <context context-type="linenumber">426</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopTypeUmbrella" datatype="html">
@@ -6636,7 +6636,7 @@
         <target>Чадър</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">414</context>
+          <context context-type="linenumber">427</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopTypePen" datatype="html">
@@ -6644,7 +6644,7 @@
         <target>Химикалка</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">415</context>
+          <context context-type="linenumber">428</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopTypePin" datatype="html">
@@ -6652,7 +6652,7 @@
         <target>Значка</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">416</context>
+          <context context-type="linenumber">429</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopTypeBracelet" datatype="html">
@@ -6660,7 +6660,7 @@
         <target>Гривна</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">417</context>
+          <context context-type="linenumber">430</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopTypeOther" datatype="html">
@@ -6668,7 +6668,7 @@
         <target>Друго</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">418</context>
+          <context context-type="linenumber">431</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopStatusAwaitingPayment" datatype="html">
@@ -6676,7 +6676,7 @@
         <target>Очаква плащане</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">422</context>
+          <context context-type="linenumber">435</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopStatusPaid" datatype="html">
@@ -6684,7 +6684,7 @@
         <target>Платена</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">423</context>
+          <context context-type="linenumber">436</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopStatusShipped" datatype="html">
@@ -6692,7 +6692,7 @@
         <target>Изпратена</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">424</context>
+          <context context-type="linenumber">437</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopStatusDelivered" datatype="html">
@@ -6700,7 +6700,7 @@
         <target>Доставена</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">425</context>
+          <context context-type="linenumber">438</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopStatusCancelled" datatype="html">
@@ -6708,7 +6708,7 @@
         <target>Отменена</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">426</context>
+          <context context-type="linenumber">439</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopStatusRefunded" datatype="html">
@@ -6716,7 +6716,7 @@
         <target>Възстановена</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">427</context>
+          <context context-type="linenumber">440</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopStatusConfirmed" datatype="html">
@@ -6724,7 +6724,7 @@
         <target>Потвърдена</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">428</context>
+          <context context-type="linenumber">441</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopDeliveryCourier" datatype="html">
@@ -6732,7 +6732,7 @@
         <target>Доставка с куриер</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">443</context>
+          <context context-type="linenumber">456</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopDeliveryPickup" datatype="html">
@@ -6740,7 +6740,7 @@
         <target>Получаване на събитие</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">444</context>
+          <context context-type="linenumber">457</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopPaymentOnline" datatype="html">
@@ -6748,7 +6748,7 @@
         <target>Онлайн плащане с карта</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">448</context>
+          <context context-type="linenumber">461</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopPaymentCashOnDelivery" datatype="html">
@@ -6756,7 +6756,7 @@
         <target>Наложен платеж</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">449</context>
+          <context context-type="linenumber">462</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopCutMale" datatype="html">
@@ -6764,7 +6764,7 @@
         <target>Мъжка</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">453</context>
+          <context context-type="linenumber">466</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopCutFemale" datatype="html">
@@ -6772,7 +6772,7 @@
         <target>Дамска</target>
         <context-group purpose="location">
           <context context-type="sourcefile">projects/common/src/models/shop.ts</context>
-          <context context-type="linenumber">454</context>
+          <context context-type="linenumber">467</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shopProductSaved" datatype="html">

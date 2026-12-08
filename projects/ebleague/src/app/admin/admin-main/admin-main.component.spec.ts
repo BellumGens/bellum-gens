@@ -1054,6 +1054,49 @@ describe('AdminMainComponent', () => {
         expect(component.orders().map(o => o.id)).toEqual(['order-1']);
       });
 
+      it('should not offer to delete an order holding a payment until it is refunded', async () => {
+        const completed = { id: 'pay-1', orderId: 'order-1', provider: 0, amount: 36, currency: 'EUR', status: PaymentStatus.Completed, createdOn: '', updatedOn: '' };
+        component.orders.set([{ ...orders()[0], payments: [completed] }, orders()[1]]);
+        await render();
+
+        await hoverRow('order-1');
+        expect(stripButton('Edit order')).toBeTruthy();
+        expect(stripButton('Delete order')).toBeNull();
+        grid().expandRow('order-1');
+        await render();
+        expect(detailButton('Delete order')).toBeUndefined();
+
+        await hoverRow('order-2');
+        expect(stripButton('Delete order')).toBeTruthy();
+      });
+
+      it('should keep the order when the server refuses to delete it', async () => {
+        confirmDelete().open(orders()[1]);
+        confirmDelete().okClicked();
+
+        httpMock.expectOne(`${shopService['_apiEndpoint']}/shopadmin/orders/order-2`)
+          .flush('Refund it before deleting it.', { status: 400, statusText: 'Bad Request' });
+        await render();
+
+        expect(component.orders().map(o => o.id)).toEqual(['order-1', 'order-2']);
+      });
+
+      it('should ship with the tracking number saved in the editor rather than one typed before', async () => {
+        grid().expandRow('order-1');
+        await render();
+        component.setTracking('order-1', 'SPD1');
+
+        component.replaceOrder({ ...orders()[0], trackingNumber: 'SPD2' });
+        await render();
+
+        expect(details()!.querySelector<HTMLInputElement>('#tracking-order-1')!.value).toBe('SPD2');
+        detailButton('Mark shipped')!.click();
+
+        const req = httpMock.expectOne(`${shopService['_apiEndpoint']}/shopadmin/orders/order-1/status`);
+        expect(req.request.body).toEqual({ status: OrderStatus.Shipped, trackingNumber: 'SPD2' });
+        req.flush({ ...orders()[0], status: OrderStatus.Shipped, trackingNumber: 'SPD2' });
+      });
+
       it('should offer editing and deleting in the expanded order for keyboard users', async () => {
         grid().expandRow('order-1');
         await render();

@@ -143,6 +143,53 @@ describe('OrderEditorComponent', () => {
     expect(component.form.controls.streetAddress.invalid).toBe(true);
   });
 
+  it('refuses blank required fields and contact details checkout would refuse, and says why', async () => {
+    component.open(shopOrder());
+    await render();
+    component.form.patchValue({ firstName: '   ', streetAddress: '  ', city: ' ', email: 'john@localhost', phoneNumber: 'abc' });
+
+    component.save();
+    await render();
+
+    httpMock.expectNone(orderUrl());
+    const errors = [
+      ['orderEditFirstName', 'Enter the first name'],
+      ['orderEditStreet', 'Enter the street address'],
+      ['orderEditCity', 'Enter the city'],
+      ['orderEditEmail', 'Enter a valid email address'],
+      ['orderEditPhone', 'Enter the phone number with its country code']
+    ];
+    for (const [id, message] of errors) {
+      const describedBy = field(id)!.getAttribute('aria-describedby');
+      expect(describedBy).toBe(`${id}Error`);
+      expect(document.getElementById(describedBy!)!.textContent).toContain(message);
+    }
+    expect(field('orderEditLastName')!.getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('does not let the answer to an earlier save close the order opened since', async () => {
+    const saved: ShopOrder[] = [];
+    component.saved.subscribe(order => saved.push(order));
+    component.open(shopOrder());
+    await render();
+    component.save();
+    component.dialog().close();
+    await render();
+
+    component.open(shopOrder({ id: 'order-2', orderNumber: 'BG-2026-000002' }));
+    await render();
+    expect(component.dialog().isOpen).toBe(true);
+    expect(component.saving()).toBe(false);
+
+    httpMock.expectOne(orderUrl()).flush(shopOrder({ lastName: 'Smith' }));
+    await render();
+
+    // The grid still takes the saved order
+    expect(saved.map(o => o.lastName)).toEqual(['Smith']);
+    expect(component.dialog().isOpen).toBe(true);
+    expect(component.order()!.id).toBe('order-2');
+  });
+
   it('has no address to edit for an order picked up at an event', async () => {
     component.open(shopOrder({ deliveryMethod: DeliveryMethod.EventPickup, city: null, streetAddress: null, postalCode: null }));
     await render();

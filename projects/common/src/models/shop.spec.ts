@@ -1,4 +1,4 @@
-import { OrderStatus, Payment, PaymentMethod, PaymentStatus, adminOrderStatuses } from './shop';
+import { OrderStatus, Payment, PaymentMethod, PaymentStatus, adminOrderStatuses, canDeleteOrder } from './shop';
 
 describe('adminOrderStatuses', () => {
   const completed: Payment = {
@@ -31,5 +31,22 @@ describe('adminOrderStatuses', () => {
 
   it('keeps a refunded order refunded', () => {
     expect(adminOrderStatuses(online(OrderStatus.Refunded, [completed]))).toEqual([OrderStatus.Refunded]);
+  });
+});
+
+describe('canDeleteOrder', () => {
+  const completed: Payment = {
+    id: 'pay-1', orderId: 'o1', provider: 0, amount: 36, currency: 'EUR', status: PaymentStatus.Completed, createdOn: '', updatedOn: ''
+  };
+
+  it('keeps an order holding a completed payment until it is refunded', () => {
+    expect(canDeleteOrder({ status: OrderStatus.Paid, payments: [completed] })).toBe(false);
+    expect(canDeleteOrder({ status: OrderStatus.Cancelled, payments: [completed] })).toBe(false);
+    expect(canDeleteOrder({ status: OrderStatus.Refunded, payments: [completed] })).toBe(true);
+  });
+
+  it('deletes an order with no completed payment', () => {
+    expect(canDeleteOrder({ status: OrderStatus.Delivered, payments: [] })).toBe(true);
+    expect(canDeleteOrder({ status: OrderStatus.AwaitingPayment, payments: [{ ...completed, status: PaymentStatus.Failed }] })).toBe(true);
   });
 });

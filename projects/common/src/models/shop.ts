@@ -186,6 +186,19 @@ export const DELIVERY_COUNTRY = 'BG';
 /** Bulgarian postal codes have four digits. */
 export const POSTAL_CODE_PATTERN = /^\d{4}$/;
 
+/** A phone number with its country code: twelve digits, e.g. +359 888 123 456, with optional spaces, dashes and brackets. */
+export const PHONE_NUMBER_PATTERN = /^\+?(?=(?:\D*\d){12})[0-9 ()-]{12,20}$/;
+
+/** Holds at least one character other than whitespace, so a required field cannot be filled with spaces alone. */
+export const NOT_BLANK_PATTERN = /\S/;
+
+/**
+ * An order can be deleted unless it holds a completed online payment that was not refunded: deleting it would drop the
+ * payment record the refund is issued from.
+ */
+export const canDeleteOrder = (order: Pick<ShopOrder, 'status' | 'payments'>): boolean =>
+  order.status === OrderStatus.Refunded || !order.payments?.some(payment => payment.status === PaymentStatus.Completed);
+
 /** A delivery address a signed-in customer saved to their account. Always in Bulgaria. */
 export interface SavedAddress {
   id: string;

@@ -9,9 +9,12 @@ import { IgxButtonDirective, IgxRippleDirective } from '@infragistics/igniteui-a
 import { ApiShopService } from 'bellum-gens-common/services';
 import {
   DeliveryMethod,
+  EMAIL_REGEX,
+  NOT_BLANK_PATTERN,
   ORDER_STATUS_NAMES,
   OrderStatus,
   OrderUpdate,
+  PHONE_NUMBER_PATTERN,
   POSTAL_CODE_PATTERN,
   ShopOrder,
   adminOrderStatuses
@@ -52,13 +55,17 @@ export class OrderEditorComponent {
   public statusNames = ORDER_STATUS_NAMES;
   public readonly refunded = OrderStatus.Refunded;
 
+  /** Opening the dialog starts a new session, so the answer to an earlier save cannot close the order opened since. */
+  private session = 0;
+
+  // The same rules checkout applies, so the edit leaves contact details the courier and the emails can use.
   public form = this.fb.group({
     status: [OrderStatus.Paid],
     notify: [true],
-    email: ['', [Validators.required, Validators.email, Validators.maxLength(256)]],
-    firstName: ['', [Validators.required, Validators.maxLength(100)]],
-    lastName: ['', [Validators.required, Validators.maxLength(100)]],
-    phoneNumber: ['', [Validators.required, Validators.maxLength(30)]],
+    email: ['', [Validators.required, Validators.pattern(EMAIL_REGEX), Validators.maxLength(256)]],
+    firstName: ['', [Validators.required, Validators.pattern(NOT_BLANK_PATTERN), Validators.maxLength(100)]],
+    lastName: ['', [Validators.required, Validators.pattern(NOT_BLANK_PATTERN), Validators.maxLength(100)]],
+    phoneNumber: ['', [Validators.required, Validators.pattern(PHONE_NUMBER_PATTERN)]],
     city: [''],
     streetAddress: [''],
     postalCode: [''],
@@ -79,12 +86,20 @@ export class OrderEditorComponent {
     return !!order && this.status() !== order.status;
   });
 
+  /** Whether to show the error of a field the admin has left or tried to save. */
+  public showError(name: keyof typeof this.form.controls) {
+    const control = this.form.controls[name];
+    return control.invalid && control.touched;
+  }
+
   public open(order: ShopOrder) {
+    this.session++;
+    this.saving.set(false);
     this.order.set(order);
     const courier = order.deliveryMethod === DeliveryMethod.Courier;
     const address: [typeof this.form.controls.city, ValidatorFn[]][] = [
-      [this.form.controls.city, [Validators.maxLength(100)]],
-      [this.form.controls.streetAddress, [Validators.maxLength(200)]],
+      [this.form.controls.city, [Validators.pattern(NOT_BLANK_PATTERN), Validators.maxLength(100)]],
+      [this.form.controls.streetAddress, [Validators.pattern(NOT_BLANK_PATTERN), Validators.maxLength(200)]],
       [this.form.controls.postalCode, [Validators.pattern(POSTAL_CODE_PATTERN)]]
     ];
     for (const [control, validators] of address) {
@@ -136,15 +151,24 @@ export class OrderEditorComponent {
       status: raw.status,
       notify: raw.notify
     };
+    const session = this.session;
+    const current = () => session === this.session;
     this.saving.set(true);
     this.shopApi.updateOrder(order.id, update).subscribe({
       next: updated => {
-        this.saving.set(false);
+        // The grid takes the saved order even when the admin moved on to another one meanwhile.
         this.saved.emit(updated);
-        this.dialog().close();
+        if (current()) {
+          this.saving.set(false);
+          this.dialog().close();
+        }
       },
       // The service shows the server's reason; the dialog stays open so the edit can be corrected.
-      error: () => this.saving.set(false)
+      error: () => {
+        if (current()) {
+          this.saving.set(false);
+        }
+      }
     });
   }
 }

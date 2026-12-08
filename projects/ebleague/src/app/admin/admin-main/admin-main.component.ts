@@ -12,6 +12,7 @@ import {
   DeliveryMethod,
   PAYMENT_METHOD_NAMES,
   PaymentMethod,
+  canDeleteOrder,
   gameName
 } from 'bellum-gens-common/models';
 import { ProductEditorComponent, PromoEditorComponent, ShopSettingsEditorComponent, OrderEditorComponent, ConfirmComponent } from 'bellum-gens-common';
@@ -30,6 +31,9 @@ import { IGX_CHIPS_DIRECTIVES } from '@infragistics/igniteui-angular/chips';
 import { IGX_CARD_DIRECTIVES } from '@infragistics/igniteui-angular/card';
 import { FormsModule } from '@angular/forms';
 import { CurrencyPipe } from '@angular/common';
+
+/** The shop service already shows the server's reason for a failed admin request; this only keeps it from going unhandled. */
+const ignoreReported = () => undefined;
 
 // The API sends the tournament dates as ISO strings
 const toDate = (value?: Date | string): Date | undefined => value ? new Date(value) : undefined;
@@ -153,7 +157,7 @@ export class AdminMainComponent {
 
   public updateOrderStatus(order: ShopOrder, status: OrderStatus) {
     this.shopService.updateOrderStatus(order.id, { status, trackingNumber: this.tracking()[order.id] || order.trackingNumber || null })
-      .subscribe(updated => this.replaceOrder(updated));
+      .subscribe({ next: updated => this.replaceOrder(updated), error: ignoreReported });
   }
 
   public setTracking(orderId: string, trackingNumber: string) {
@@ -181,12 +185,20 @@ export class AdminMainComponent {
     }
   }
 
+  public canDelete = canDeleteOrder;
+
   public refundOrder(order: ShopOrder) {
-    this.shopService.refundOrder(order.id).subscribe(updated => this.replaceOrder(updated));
+    this.shopService.refundOrder(order.id).subscribe({ next: updated => this.replaceOrder(updated), error: ignoreReported });
   }
 
   public deleteOrder(order: ShopOrder) {
-    this.shopService.deleteOrder(order.id).subscribe(() => this.orders.update(orders => orders.filter(o => o.id !== order.id)));
+    this.shopService.deleteOrder(order.id).subscribe({
+      next: () => {
+        this.orders.update(orders => orders.filter(o => o.id !== order.id));
+        this.forgetTracking(order.id);
+      },
+      error: ignoreReported
+    });
   }
 
   public confirmRegistration(event: IGridEditEventArgs) {
@@ -213,8 +225,18 @@ export class AdminMainComponent {
     }
   }
 
-  /** Puts the order the server returned in place of its row. */
+  /**
+   * Puts the order the server returned in place of its row. A tracking number typed in the row's details is dropped,
+   * so the saved one is shown and sent from now on, not a value typed before it was saved or edited.
+   */
   public replaceOrder(updated: ShopOrder) {
     this.orders.update(orders => orders.map(o => o.id === updated.id ? { ...o, ...updated } : o));
+    this.forgetTracking(updated.id);
+  }
+
+  private forgetTracking(orderId: string) {
+    if (orderId in this.tracking()) {
+      this.tracking.update(tracking => Object.fromEntries(Object.entries(tracking).filter(([id]) => id !== orderId)));
+    }
   }
 }
