@@ -8,7 +8,7 @@
         <igx-select-item [value]="status">{{ statusNames[status] }}</igx-select-item>
       }
       @if (order()?.status === refunded) {
-        <igx-hint i18n>A refunded order keeps its status.</igx-hint>
+        <igx-hint id="orderEditStatusHint" i18n>A refunded order keeps its status.</igx-hint>
       }
     </igx-select>
     @if (statusChanged()) {

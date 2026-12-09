@@ -117,6 +117,42 @@ describe('OrderEditorComponent', () => {
     expect(component.dialog().isOpen).toBe(false);
   });
 
+  it('leaves out a status the admin did not change, so one set meanwhile is kept', async () => {
+    component.open(shopOrder({ status: OrderStatus.AwaitingPayment }));
+    await render();
+    component.form.patchValue({ phoneNumber: '+359 888 654 321' });
+
+    component.save();
+
+    const req = httpMock.expectOne(orderUrl());
+    expect(req.request.body).not.toHaveProperty('status');
+    expect(req.request.body).not.toHaveProperty('notify');
+    expect(req.request.body).toEqual(expect.objectContaining({ phoneNumber: '+359 888 654 321' }));
+    req.flush(shopOrder({ phoneNumber: '+359 888 654 321' }));
+  });
+
+  it('saves an older order whose contact details checkout would refuse today, until they are changed', async () => {
+    component.open(shopOrder({ email: 'Old@Example.Info', phoneNumber: '0888 123 456' }));
+    await render();
+    component.form.patchValue({ trackingNumber: 'SPD1' });
+
+    component.save();
+
+    const req = httpMock.expectOne(orderUrl());
+    expect(req.request.body).toEqual(expect.objectContaining({ email: 'Old@Example.Info', phoneNumber: '0888 123 456', trackingNumber: 'SPD1' }));
+    req.flush(shopOrder({ trackingNumber: 'SPD1' }));
+    await render();
+
+    component.open(shopOrder({ email: 'Old@Example.Info', phoneNumber: '0888 123 456' }));
+    await render();
+    component.form.patchValue({ phoneNumber: '0888 123 457', email: 'Older@Example.Info' });
+    component.save();
+
+    httpMock.expectNone(orderUrl());
+    expect(component.form.controls.phoneNumber.invalid).toBe(true);
+    expect(component.form.controls.email.invalid).toBe(true);
+  });
+
   it('stays open when the server refuses the edit', async () => {
     component.open(shopOrder());
     await render();
@@ -208,8 +244,14 @@ describe('OrderEditorComponent', () => {
 
     expect(component.statuses()).toEqual([OrderStatus.Refunded]);
     expect(component.form.controls.status.disabled).toBe(true);
+    // A screen reader announces why the status cannot change.
+    const statusInput = () => document.querySelector('igx-select input[role="combobox"]')!;
+    expect(statusInput().getAttribute('aria-describedby')).toBe('orderEditStatusHint');
+    expect(document.getElementById('orderEditStatusHint')!.textContent).toContain('A refunded order keeps its status.');
 
     component.open(shopOrder());
+    await render();
     expect(component.form.controls.status.enabled).toBe(true);
+    expect(statusInput().hasAttribute('aria-describedby')).toBe(false);
   });
 });

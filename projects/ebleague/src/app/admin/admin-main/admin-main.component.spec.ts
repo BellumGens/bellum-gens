@@ -1097,6 +1097,34 @@ describe('AdminMainComponent', () => {
         req.flush({ ...orders()[0], status: OrderStatus.Shipped, trackingNumber: 'SPD2' });
       });
 
+      it('should clear the saved tracking number when the admin empties its field before shipping', async () => {
+        component.replaceOrder({ ...orders()[0], trackingNumber: 'SPD1' });
+        grid().expandRow('order-1');
+        await render();
+        const tracking = details()!.querySelector<HTMLInputElement>('#tracking-order-1')!;
+        expect(tracking.value).toBe('SPD1');
+        tracking.value = '';
+        tracking.dispatchEvent(new Event('input'));
+        await render();
+
+        detailButton('Mark shipped')!.click();
+
+        const req = httpMock.expectOne(`${shopService['_apiEndpoint']}/shopadmin/orders/order-1/status`);
+        expect(req.request.body).toEqual({ status: OrderStatus.Shipped, trackingNumber: '' });
+        req.flush({ ...orders()[0], status: OrderStatus.Shipped, trackingNumber: null });
+      });
+
+      it('should not offer to delete an order the customer may still be paying', async () => {
+        component.replaceOrder({
+          ...orders()[1], status: OrderStatus.AwaitingPayment,
+          payments: [{ id: 'pay-2', orderId: 'order-2', provider: 0, amount: 36, currency: 'EUR', status: PaymentStatus.Pending, createdOn: '', updatedOn: '' }]
+        });
+        await render();
+
+        await hoverRow('order-2');
+        expect(stripButton('Delete order')).toBeNull();
+      });
+
       it('should offer editing and deleting in the expanded order for keyboard users', async () => {
         grid().expandRow('order-1');
         await render();

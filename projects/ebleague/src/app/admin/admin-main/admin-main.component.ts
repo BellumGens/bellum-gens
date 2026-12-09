@@ -155,8 +155,13 @@ export class AdminMainComponent {
     event.options.ignoreColumnsVisibility = true;
   }
 
+  /**
+   * Sends the tracking number the row's field shows: the saved one until the admin edits it. A field the admin emptied
+   * sends an empty string, which clears the saved number rather than falling back to it.
+   */
   public updateOrderStatus(order: ShopOrder, status: OrderStatus) {
-    this.shopService.updateOrderStatus(order.id, { status, trackingNumber: this.tracking()[order.id] || order.trackingNumber || null })
+    const trackingNumber = (this.tracking()[order.id] ?? order.trackingNumber)?.trim() ?? null;
+    this.shopService.updateOrderStatus(order.id, { status, trackingNumber })
       .subscribe({ next: updated => this.replaceOrder(updated), error: ignoreReported });
   }
 

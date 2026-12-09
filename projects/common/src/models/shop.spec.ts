@@ -1,4 +1,4 @@
-import { OrderStatus, Payment, PaymentMethod, PaymentStatus, adminOrderStatuses, canDeleteOrder } from './shop';
+import { OrderStatus, Payment, PaymentMethod, PaymentStatus, adminOrderStatuses, canDeleteOrder, paymentInProgress } from './shop';
 
 describe('adminOrderStatuses', () => {
   const completed: Payment = {
@@ -29,6 +29,14 @@ describe('adminOrderStatuses', () => {
     ]);
   });
 
+  it('does not offer to cancel an order the customer may still be paying', () => {
+    for (const status of [PaymentStatus.Pending, PaymentStatus.Authorised]) {
+      expect(adminOrderStatuses(online(OrderStatus.AwaitingPayment, [{ ...completed, status }]))).toEqual([
+        OrderStatus.AwaitingPayment, OrderStatus.Paid, OrderStatus.Shipped, OrderStatus.Delivered
+      ]);
+    }
+  });
+
   it('keeps a refunded order refunded', () => {
     expect(adminOrderStatuses(online(OrderStatus.Refunded, [completed]))).toEqual([OrderStatus.Refunded]);
   });
@@ -48,5 +56,26 @@ describe('canDeleteOrder', () => {
   it('deletes an order with no completed payment', () => {
     expect(canDeleteOrder({ status: OrderStatus.Delivered, payments: [] })).toBe(true);
     expect(canDeleteOrder({ status: OrderStatus.AwaitingPayment, payments: [{ ...completed, status: PaymentStatus.Failed }] })).toBe(true);
+  });
+
+  it('keeps an order the customer may still be paying, and deletes it once the payment window cancelled it', () => {
+    for (const status of [PaymentStatus.Pending, PaymentStatus.Authorised]) {
+      expect(canDeleteOrder({ status: OrderStatus.AwaitingPayment, payments: [{ ...completed, status }] })).toBe(false);
+      expect(canDeleteOrder({ status: OrderStatus.Cancelled, payments: [{ ...completed, status }] })).toBe(true);
+    }
+  });
+});
+
+describe('paymentInProgress', () => {
+  const pending: Payment = {
+    id: 'pay-1', orderId: 'o1', provider: 0, amount: 36, currency: 'EUR', status: PaymentStatus.Pending, createdOn: '', updatedOn: ''
+  };
+
+  it('is true only while an order awaiting payment holds a pending or authorised payment', () => {
+    expect(paymentInProgress({ status: OrderStatus.AwaitingPayment, payments: [pending] })).toBe(true);
+    expect(paymentInProgress({ status: OrderStatus.AwaitingPayment, payments: [{ ...pending, status: PaymentStatus.Authorised }] })).toBe(true);
+    expect(paymentInProgress({ status: OrderStatus.AwaitingPayment, payments: [{ ...pending, status: PaymentStatus.Failed }] })).toBe(false);
+    expect(paymentInProgress({ status: OrderStatus.AwaitingPayment, payments: [] })).toBe(false);
+    expect(paymentInProgress({ status: OrderStatus.Cancelled, payments: [pending] })).toBe(false);
   });
 });

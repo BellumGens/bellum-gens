@@ -1,9 +1,9 @@
-import { Component, computed, inject, output, signal, viewChild } from '@angular/core';
+import { Component, afterRenderEffect, computed, inject, output, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 import { IgxDialogActionsDirective, IgxDialogComponent, IgxDialogTitleDirective } from '@infragistics/igniteui-angular/dialog';
 import { IGX_INPUT_GROUP_DIRECTIVES } from '@infragistics/igniteui-angular/input-group';
-import { IGX_SELECT_DIRECTIVES } from '@infragistics/igniteui-angular/select';
+import { IGX_SELECT_DIRECTIVES, IgxSelectComponent } from '@infragistics/igniteui-angular/select';
 import { IgxCheckboxComponent } from '@infragistics/igniteui-angular/checkbox';
 import { IgxButtonDirective, IgxRippleDirective } from '@infragistics/igniteui-angular/directives';
 import { ApiShopService } from 'bellum-gens-common/services';
@@ -49,6 +49,7 @@ export class OrderEditorComponent {
   public saved = output<ShopOrder>();
 
   public dialog = viewChild.required(IgxDialogComponent);
+  private statusSelect = viewChild.required(IgxSelectComponent);
 
   public order = signal<ShopOrder | null>(null);
   public saving = signal(false);
@@ -58,14 +59,16 @@ export class OrderEditorComponent {
   /** Opening the dialog starts a new session, so the answer to an earlier save cannot close the order opened since. */
   private session = 0;
 
-  // The same rules checkout applies, so the edit leaves contact details the courier and the emails can use.
+  // The same rules checkout applies, so the edit leaves contact details the courier and the emails can use. The email and
+  // phone formats are checked only once changed: orders placed before checkout enforced them keep their details as they
+  // are, and can still be edited otherwise.
   public form = this.fb.group({
     status: [OrderStatus.Paid],
     notify: [true],
-    email: ['', [Validators.required, Validators.pattern(EMAIL_REGEX), Validators.maxLength(256)]],
+    email: ['', [Validators.required, this.unlessSaved('email', Validators.pattern(EMAIL_REGEX)), Validators.maxLength(256)]],
     firstName: ['', [Validators.required, Validators.pattern(NOT_BLANK_PATTERN), Validators.maxLength(100)]],
     lastName: ['', [Validators.required, Validators.pattern(NOT_BLANK_PATTERN), Validators.maxLength(100)]],
-    phoneNumber: ['', [Validators.required, Validators.pattern(PHONE_NUMBER_PATTERN)]],
+    phoneNumber: ['', [Validators.required, this.unlessSaved('phoneNumber', Validators.pattern(PHONE_NUMBER_PATTERN))]],
     city: [''],
     streetAddress: [''],
     postalCode: [''],
@@ -85,6 +88,29 @@ export class OrderEditorComponent {
     const order = this.order();
     return !!order && this.status() !== order.status;
   });
+
+  /**
+   * Links the hint that explains why the status cannot change to the select's input, which a screen reader announces.
+   * The select renders that input itself and has no input for its description.
+   */
+  private describeStatus = afterRenderEffect({
+    write: () => {
+      const input = this.statusSelect().input.nativeElement;
+      if (this.order()?.status === OrderStatus.Refunded) {
+        input.setAttribute('aria-describedby', 'orderEditStatusHint');
+      } else {
+        input.removeAttribute('aria-describedby');
+      }
+    }
+  });
+
+  /** Applies `validator` unless the field still holds the value the order was saved with. */
+  private unlessSaved(field: 'email' | 'phoneNumber', validator: ValidatorFn): ValidatorFn {
+    return control => {
+      const saved = this.order()?.[field];
+      return saved != null && String(control.value).trim() === saved.trim() ? null : validator(control);
+    };
+  }
 
   /** Whether to show the error of a field the admin has left or tried to save. */
   public showError(name: keyof typeof this.form.controls) {
@@ -148,8 +174,8 @@ export class OrderEditorComponent {
       postalCode: courier ? raw.postalCode.trim() : null,
       trackingNumber: raw.trackingNumber.trim() || null,
       adminNote: raw.adminNote.trim() || null,
-      status: raw.status,
-      notify: raw.notify
+      // Only a status the admin changed is sent, so one the payment webhook or another admin set meanwhile is kept.
+      ...(this.statusChanged() ? { status: raw.status, notify: raw.notify } : {})
     };
     const session = this.session;
     const current = () => session === this.session;

@@ -193,11 +193,20 @@ export const PHONE_NUMBER_PATTERN = /^\+?(?=(?:\D*\d){12})[0-9 ()-]{12,20}$/;
 export const NOT_BLANK_PATTERN = /\S/;
 
 /**
- * An order can be deleted unless it holds a completed online payment that was not refunded: deleting it would drop the
- * payment record the refund is issued from.
+ * Whether the customer may still be paying for an order awaiting payment: its online payment is pending or authorised.
+ * Once the payment window passes, the server checks the payment with the provider and cancels the order if it is unpaid.
+ */
+export const paymentInProgress = (order: Pick<ShopOrder, 'status' | 'payments'>): boolean =>
+  order.status === OrderStatus.AwaitingPayment
+  && !!order.payments?.some(payment => payment.status === PaymentStatus.Pending || payment.status === PaymentStatus.Authorised);
+
+/**
+ * An order can be deleted unless it holds a completed online payment that was not refunded, since deleting it would drop
+ * the payment record the refund is issued from, or the customer may still be paying for it.
  */
 export const canDeleteOrder = (order: Pick<ShopOrder, 'status' | 'payments'>): boolean =>
-  order.status === OrderStatus.Refunded || !order.payments?.some(payment => payment.status === PaymentStatus.Completed);
+  !paymentInProgress(order)
+  && (order.status === OrderStatus.Refunded || !order.payments?.some(payment => payment.status === PaymentStatus.Completed));
 
 /** A delivery address a signed-in customer saved to their account. Always in Bulgaria. */
 export interface SavedAddress {
@@ -324,6 +333,7 @@ export interface ShopOrder {
 
 export interface OrderStatusUpdate {
   status: OrderStatus;
+  /** Left as it is when null or absent; an empty string clears it. */
   trackingNumber?: string | null;
   note?: string | null;
   /** Email the customer about the new status. The server defaults to true. */
@@ -346,15 +356,19 @@ export interface OrderUpdate {
   trackingNumber: string | null;
   /** Cleared when empty. */
   adminNote: string | null;
-  status: OrderStatus;
-  /** Email the customer when the status changes. */
-  notify: boolean;
+  /**
+   * The new status. Left out when the admin did not change it, so a status the payment webhook or another admin set
+   * while the edit was open is kept.
+   */
+  status?: OrderStatus;
+  /** Email the customer about the new status. */
+  notify?: boolean;
 }
 
 /**
  * The statuses an admin can move an order to, its current one first. Mirrors the server: refunds go through the refund
  * action, only checkout puts an order in Awaiting payment, an online order is Paid where a cash on delivery one is
- * Confirmed, and an order holding a completed online payment is refunded rather than cancelled.
+ * Confirmed, and an order holding a completed online payment, or one the customer may still be paying, is not cancelled.
  */
 export const adminOrderStatuses = (order: Pick<ShopOrder, 'status' | 'paymentMethod' | 'payments'>): OrderStatus[] => {
   if (order.status === OrderStatus.Refunded) {
@@ -365,7 +379,7 @@ export const adminOrderStatuses = (order: Pick<ShopOrder, 'status' | 'paymentMet
     order.paymentMethod === PaymentMethod.CashOnDelivery ? OrderStatus.Confirmed : OrderStatus.Paid,
     OrderStatus.Shipped,
     OrderStatus.Delivered,
-    ...(paidOnline ? [] : [OrderStatus.Cancelled])
+    ...(paidOnline || paymentInProgress(order) ? [] : [OrderStatus.Cancelled])
   ];
   return [order.status, ...targets.filter(status => status !== order.status)];
 };
