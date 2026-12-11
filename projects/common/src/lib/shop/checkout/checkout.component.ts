@@ -20,6 +20,7 @@ import {
   OrderRequest,
   OrderStatus,
   PAYMENT_METHOD_NAMES,
+  PHONE_NUMBER_PATTERN,
   POSTAL_CODE_PATTERN,
   PaymentMethod,
   SavedAddress
@@ -88,7 +89,7 @@ export class CheckoutComponent {
     firstName: ['', [Validators.required, Validators.maxLength(100)]],
     lastName: ['', [Validators.required, Validators.maxLength(100)]],
     email: ['', [Validators.required, Validators.pattern(EMAIL_REGEX)]],
-    phoneNumber: ['+359 ', [Validators.required, Validators.pattern(/^\+?(?=(?:\D*\d){12})[0-9 ()-]{12,20}$/)]],
+    phoneNumber: ['+359 ', [Validators.required, Validators.pattern(PHONE_NUMBER_PATTERN)]],
     city: ['', [Validators.required, Validators.maxLength(100)]],
     streetAddress: ['', [Validators.required, Validators.maxLength(200)]],
     // Required: several Bulgarian towns share a name, and the postal code tells the courier which one.

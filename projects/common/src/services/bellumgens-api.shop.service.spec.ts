@@ -359,6 +359,45 @@ describe('ApiShopService', () => {
     expect(messages.length).toBe(1);
   });
 
+  it('saves an admin edit of an order and reports success', () => {
+    const messages: string[] = [];
+    commsService.success.subscribe(message => messages.push(message));
+    const update = {
+      email: 'a@b.c', firstName: 'A', lastName: 'B', phoneNumber: '1', city: 'Sofia', streetAddress: 'Main 1', postalCode: '1000',
+      trackingNumber: null, adminNote: null, status: OrderStatus.Delivered, notify: false
+    };
+
+    service.updateOrder('o1', update).subscribe();
+
+    const req = httpMock.expectOne(`${service['_apiEndpoint']}/shopadmin/orders/o1`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual(update);
+    expect(req.request.withCredentials).toBe(true);
+    req.flush({});
+
+    expect(messages).toEqual(['Order updated!']);
+  });
+
+  it('deletes an order and reports success or the server reason', () => {
+    const messages: string[] = [];
+    const errors: string[] = [];
+    commsService.success.subscribe(message => messages.push(message));
+    commsService.error.subscribe(message => errors.push(message));
+
+    service.deleteOrder('o1').subscribe();
+    const req = httpMock.expectOne(`${service['_apiEndpoint']}/shopadmin/orders/o1`);
+    expect(req.request.method).toBe('DELETE');
+    expect(req.request.withCredentials).toBe(true);
+    req.flush({ id: 'o1' });
+
+    service.deleteOrder('o2').subscribe({ error: () => undefined });
+    httpMock.expectOne(`${service['_apiEndpoint']}/shopadmin/orders/o2`)
+      .flush('The order changed while it was being deleted.', { status: 409, statusText: 'Conflict' });
+
+    expect(messages).toEqual(['Order deleted!']);
+    expect(errors).toEqual(['The order changed while it was being deleted.']);
+  });
+
   it('reports admin failures through the communication service', () => {
     const errors: string[] = [];
     commsService.error.subscribe(message => errors.push(message));

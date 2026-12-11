@@ -11,6 +11,7 @@ import {
   OrderStatus,
   OrderStatusUpdate,
   OrderStatusView,
+  OrderUpdate,
   Product,
   ProductType,
   Promo,
@@ -181,6 +182,21 @@ export class ApiShopService {
     return this.http.put<ShopOrder>(`${this._apiEndpoint}/shopadmin/orders/${orderId}/status`, update, { withCredentials: true }).pipe(
       tap(() => this.commService.emitSuccess($localize`:@@shopOrderUpdated:Order updated!`)),
       catchError(error => this.fail<ShopOrder>(error))
+    );
+  }
+
+  /** Saves an admin's edit of the customer's details, tracking number, note and status. */
+  public updateOrder(orderId: string, update: OrderUpdate) {
+    return this.http.put<ShopOrder>(`${this._apiEndpoint}/shopadmin/orders/${orderId}`, update, { withCredentials: true }).pipe(
+      tap(() => this.commService.emitSuccess($localize`:@@shopOrderUpdated:Order updated!`)),
+      catchError(error => this.fail<ShopOrder>(error))
+    );
+  }
+
+  public deleteOrder(orderId: string) {
+    return this.http.delete<{ id: string }>(`${this._apiEndpoint}/shopadmin/orders/${orderId}`, { withCredentials: true }).pipe(
+      tap(() => this.commService.emitSuccess($localize`:@@shopOrderDeleted:Order deleted!`)),
+      catchError(error => this.fail<{ id: string }>(error))
     );
   }
 

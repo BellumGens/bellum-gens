@@ -145,7 +145,7 @@
           @if (dataItem.status === OrderStatus.Paid || dataItem.status === OrderStatus.Confirmed) {
             <igx-input-group type="border" class="tracking-input">
               <label igxLabel [for]="'tracking-' + dataItem.id" i18n>Tracking number</label>
-              <input igxInput [id]="'tracking-' + dataItem.id" [name]="'tracking-' + dataItem.id" [ngModel]="tracking()[dataItem.id]" (ngModelChange)="setTracking(dataItem.id, $event)" />
+              <input igxInput [id]="'tracking-' + dataItem.id" [name]="'tracking-' + dataItem.id" [ngModel]="tracking()[dataItem.id] ?? dataItem.trackingNumber" (ngModelChange)="setTracking(dataItem.id, $event)" />
             </igx-input-group>
             <button type="button" igxButton="contained" igxRipple (click)="updateOrderStatus(dataItem, OrderStatus.Shipped)">
               <igx-icon>local_shipping</igx-icon>
@@ -181,15 +181,46 @@
               <span i18n>Refund</span>
             </button>
           }
+          <!-- The same actions as the row's action strip, reachable from the keyboard. -->
+          <button type="button" igxButton="flat" igxRipple (click)="orderEditor.open(dataItem)">
+            <igx-icon>edit</igx-icon>
+            <span i18n>Edit order</span>
+          </button>
+          <!-- An order holding a completed online payment is refunded before it can be deleted. -->
+          @if (canDelete(dataItem)) {
+            <button type="button" igxButton="flat" igxRipple class="color-error" (click)="confirmDelete.open(dataItem)">
+              <igx-icon>delete</igx-icon>
+              <span i18n>Delete order</span>
+            </button>
+          }
         </div>
       </div>
+
+      <igx-action-strip #orderActionStrip>
+        <button type="button" igxIconButton="flat" igxRipple i18n-title title="Edit order"
+          (click)="orderEditor.open(orderActionStrip.context.data)">
+          <igx-icon>edit</igx-icon>
+        </button>
+        @if (orderActionStrip.context && canDelete(orderActionStrip.context.data)) {
+          <button type="button" igxIconButton="flat" igxRipple i18n-title title="Delete order"
+            (click)="confirmDelete.open(orderActionStrip.context.data)">
+            <igx-icon>delete</igx-icon>
+          </button>
+        }
+      </igx-action-strip>
 
       <igx-paginator></igx-paginator>
 
     </igx-grid>
 
+    <bg-order-editor #orderEditor (saved)="replaceOrder($event)"></bg-order-editor>
+
     <bg-confirm #confirmRefund i18n-title title="Refund this order?" (ok)="refundOrder($event)">
       <p i18n>The full amount is returned to the customer through Revolut. This cannot be undone.</p>
+    </bg-confirm>
+
+    <bg-confirm #confirmDelete i18n-title title="Delete this order?" (ok)="deleteOrder($event)">
+      <p i18n>The order, its items and its payment records are removed for good. The items of an order that has not shipped go back to stock.</p>
     </bg-confirm>
   </div>
 

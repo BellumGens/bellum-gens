@@ -21,7 +21,7 @@ import {
   PaymentMethod,
   DeliveryMethod
 } from 'bellum-gens-common/models';
-import { ConfirmComponent } from 'bellum-gens-common';
+import { ConfirmComponent, OrderEditorComponent } from 'bellum-gens-common';
 import { IGridEditEventArgs, IgxExporterEvent } from '@infragistics/igniteui-angular/grids/core';
 import { IgxGridComponent } from '@infragistics/igniteui-angular/grids/grid';
 import { IgxActionStripComponent } from '@infragistics/igniteui-angular/action-strip';
@@ -1001,6 +1001,142 @@ describe('AdminMainComponent', () => {
       await render();
 
       expect(cellText('status', 'order-2')).toBe('Cancelled');
+    });
+
+    describe('editing and deleting', () => {
+      const stripButton = (title: string) => grid().nativeElement.querySelector<HTMLButtonElement>(`igx-action-strip button[title="${title}"]`);
+      const hoverRow = async (key: string) => {
+        grid().dataRowList.find(r => r.key === key)!.nativeElement.dispatchEvent(new MouseEvent('mouseenter'));
+        await render();
+      };
+      const editor = () => fixture.debugElement.query(By.directive(OrderEditorComponent)).componentInstance as OrderEditorComponent;
+      const confirmDelete = () => fixture.debugElement.queryAll(By.directive(ConfirmComponent))
+        .map(debugEl => debugEl.componentInstance as ConfirmComponent)
+        .find(c => c.title() === 'Delete this order?')!;
+
+      it('should edit an order from its row actions and show the saved order', async () => {
+        await hoverRow('order-1');
+        const open = vi.spyOn(editor(), 'open');
+
+        stripButton('Edit order')!.click();
+        await render();
+
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 'order-1' }));
+        editor().form.patchValue({ status: OrderStatus.Delivered, lastName: 'Smith' });
+        editor().save();
+
+        const req = httpMock.expectOne(`${shopService['_apiEndpoint']}/shopadmin/orders/order-1`);
+        expect(req.request.method).toBe('PUT');
+        expect(req.request.body).toEqual(expect.objectContaining({ status: OrderStatus.Delivered, lastName: 'Smith', notify: true }));
+        req.flush({ ...orders()[0], status: OrderStatus.Delivered, lastName: 'Smith' });
+        await render();
+
+        expect(cellText('status')).toBe('Delivered');
+        expect(cellText('name')).toBe('John Smith');
+      });
+
+      it('should delete an order from its row actions only after confirmation', async () => {
+        await hoverRow('order-2');
+        const open = vi.spyOn(confirmDelete(), 'open');
+
+        stripButton('Delete order')!.click();
+
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 'order-2' }));
+        httpMock.expectNone(`${shopService['_apiEndpoint']}/shopadmin/orders/order-2`);
+
+        confirmDelete().okClicked();
+
+        const req = httpMock.expectOne(`${shopService['_apiEndpoint']}/shopadmin/orders/order-2`);
+        expect(req.request.method).toBe('DELETE');
+        req.flush({ id: 'order-2' });
+        await render();
+
+        expect(component.orders().map(o => o.id)).toEqual(['order-1']);
+      });
+
+      it('should not offer to delete an order holding a payment until it is refunded', async () => {
+        const completed = { id: 'pay-1', orderId: 'order-1', provider: 0, amount: 36, currency: 'EUR', status: PaymentStatus.Completed, createdOn: '', updatedOn: '' };
+        component.orders.set([{ ...orders()[0], payments: [completed] }, orders()[1]]);
+        await render();
+
+        await hoverRow('order-1');
+        expect(stripButton('Edit order')).toBeTruthy();
+        expect(stripButton('Delete order')).toBeNull();
+        grid().expandRow('order-1');
+        await render();
+        expect(detailButton('Delete order')).toBeUndefined();
+
+        await hoverRow('order-2');
+        expect(stripButton('Delete order')).toBeTruthy();
+      });
+
+      it('should keep the order when the server refuses to delete it', async () => {
+        confirmDelete().open(orders()[1]);
+        confirmDelete().okClicked();
+
+        httpMock.expectOne(`${shopService['_apiEndpoint']}/shopadmin/orders/order-2`)
+          .flush('Refund it before deleting it.', { status: 400, statusText: 'Bad Request' });
+        await render();
+
+        expect(component.orders().map(o => o.id)).toEqual(['order-1', 'order-2']);
+      });
+
+      it('should ship with the tracking number saved in the editor rather than one typed before', async () => {
+        grid().expandRow('order-1');
+        await render();
+        component.setTracking('order-1', 'SPD1');
+
+        component.replaceOrder({ ...orders()[0], trackingNumber: 'SPD2' });
+        await render();
+
+        expect(details()!.querySelector<HTMLInputElement>('#tracking-order-1')!.value).toBe('SPD2');
+        detailButton('Mark shipped')!.click();
+
+        const req = httpMock.expectOne(`${shopService['_apiEndpoint']}/shopadmin/orders/order-1/status`);
+        expect(req.request.body).toEqual({ status: OrderStatus.Shipped, trackingNumber: 'SPD2' });
+        req.flush({ ...orders()[0], status: OrderStatus.Shipped, trackingNumber: 'SPD2' });
+      });
+
+      it('should clear the saved tracking number when the admin empties its field before shipping', async () => {
+        component.replaceOrder({ ...orders()[0], trackingNumber: 'SPD1' });
+        grid().expandRow('order-1');
+        await render();
+        const tracking = details()!.querySelector<HTMLInputElement>('#tracking-order-1')!;
+        expect(tracking.value).toBe('SPD1');
+        tracking.value = '';
+        tracking.dispatchEvent(new Event('input'));
+        await render();
+
+        detailButton('Mark shipped')!.click();
+
+        const req = httpMock.expectOne(`${shopService['_apiEndpoint']}/shopadmin/orders/order-1/status`);
+        expect(req.request.body).toEqual({ status: OrderStatus.Shipped, trackingNumber: '' });
+        req.flush({ ...orders()[0], status: OrderStatus.Shipped, trackingNumber: null });
+      });
+
+      it('should not offer to delete an order the customer may still be paying', async () => {
+        component.replaceOrder({
+          ...orders()[1], status: OrderStatus.AwaitingPayment,
+          payments: [{ id: 'pay-2', orderId: 'order-2', provider: 0, amount: 36, currency: 'EUR', status: PaymentStatus.Pending, createdOn: '', updatedOn: '' }]
+        });
+        await render();
+
+        await hoverRow('order-2');
+        expect(stripButton('Delete order')).toBeNull();
+      });
+
+      it('should offer editing and deleting in the expanded order for keyboard users', async () => {
+        grid().expandRow('order-1');
+        await render();
+        const open = vi.spyOn(editor(), 'open');
+        const confirm = vi.spyOn(confirmDelete(), 'open');
+
+        detailButton('Edit order')!.click();
+        detailButton('Delete order')!.click();
+
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 'order-1' }));
+        expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ id: 'order-1' }));
+      });
     });
   });
 });
